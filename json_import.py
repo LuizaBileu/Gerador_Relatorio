@@ -84,13 +84,34 @@ df_vendas["quantidade"] = df_vendas["quantidade"].str.replace(
 print("ponto",len(ponto))
 
 # Separar dataframes e preparar inserção
+tem_dois_pontos = df_vendas[df_vendas['preco'].str.count(r'\.') == 2]
+print("tem_dois_pontos", len(tem_dois_pontos.head()))
 muitas = df_vendas[df_vendas["quantidade"].str.contains(
     "muitas", regex=False, na=False)]
 rejeitados = pd.concat(
-    [preco_negativo, avaliacao_invalida, indisponivel, muitas, vazio ], 
+    [preco_negativo, avaliacao_invalida, indisponivel, muitas, vazio, tem_dois_pontos ], 
     axis=0)
 existe = rejeitados.index.isin(df_vendas.index).all()
 print("Existe", existe)
 aceitos = df_vendas.drop(rejeitados.index)
 print("rejeitados",len(rejeitados))
 print("aceitos",len(aceitos))
+
+SUPABASE_URL = "https://fdhbykbwfzhwfgrgrctb.supabase.co"
+SUPABASE_KEY = "sb_publishable_M4p9PvzC12LB0aIddmAAZg_ygrRks2K"
+# Inicializa a conexão
+supabase: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
+# evitar Erro ao salvar dados: Out of range float values are not JSON compliant: nan
+aceitos = aceitos.fillna(0)
+aceitos.to_csv("resultado.csv")
+# Converter o DataFrame para o formato JSON/Dicionário que o Supabase exige
+registros = aceitos.to_dict(orient='records')
+# Inserir os dados na tabela 'produtos'
+try:
+    resposta = supabase.table('produtos').insert(registros).execute()
+    print("Dados salvos com sucesso!")
+    print(resposta.data)
+except Exception as e:
+    print(f"Erro ao salvar dados: {e}")
+
+from supabase import create_client, Client
